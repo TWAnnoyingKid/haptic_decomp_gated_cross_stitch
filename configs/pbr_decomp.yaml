@@ -1,0 +1,83 @@
+# PBR Decomposition — FFT + GatedCrossStitch (single-stream)
+# GCS: 3 branches (Local cross-map + Global cross-map + Condition injection)
+# SA stays at N tokens (not 2N), no dual CA/FFN, cond_tokens pre-computed once
+# Standard diffusers transformer(...) forward — no custom forward function
+
+model:
+  pretrained_model: "Efficient-Large-Model/Sana_1600M_1024px_BF16_diffusers"
+  himat_checkpoint: null
+  hidden_size: 2240
+  num_layers: 20
+  vae_scale_factor: 0.41407
+
+crossstitch:
+  enabled: true
+  insert_positions: null      # null = all 20 layers
+  cond_reduction: 8           # bottleneck ratio for condition branch (C → C//r → C)
+  learning_rate: 1.0e-4
+  # false = random init; or path to pretrained crossstitch.pt (project dir / cwd / absolute)
+  from_t2i: false
+
+data:
+  samples_dir: "/root/all_stuff/MS_mm_new/train"
+  text_embs_dir: "/root/all_stuff/MS_mm_new/text_embs"
+  latent_resolution: 32
+  baked_drop_prob: 0.0
+  uv_drop_prob: 0.0
+  caption_drop_prob: 0.0
+
+training:
+  learning_rate: 1.0e-4
+  max_train_steps: 50000
+  batch_size: 4
+  gradient_accumulation_steps: 8
+  max_grad_norm: 'auto'
+  lr_scheduler: cosine
+  lr_warmup_steps: 1000
+  min_lr_ratio: 0.05
+  loss_type: mse
+  weighting_scheme: "none"
+  loss_scheme: weighted
+  w_albedo: 2.0
+  w_normal: 1.0
+  w_scalar: 2.0
+  rms_norm: true
+  gradient_checkpointing: false
+  fused_optimizer: true
+
+hardware:
+  mixed_precision: bf16
+  seed: 42
+  num_workers: 4
+  pin_memory: true
+
+output:
+  output_dir: "./output/pbr_decomp_gcs"
+
+logging:
+  log_steps: 10
+  use_wandb: true
+  wandb_project: "pbr_decomp_gcs"
+  wandb_run_name: null
+
+validation:
+  enabled: true
+  run_at_step0: false
+  validation_steps: 500
+  max_val_samples: 30
+  max_save_images: 10
+  samples_dir: "/root/all_stuff/MS_mm_new/val"
+  split_ratio: 0.1
+  split_seed: 1234
+  num_inference_steps: 50
+  use_cfg: false
+  guidance_scale: 1.0
+  cfg_zero_star: false
+  cfg_zero_star_zero_init: false
+  seed: 1234
+
+checkpointing:
+  save_steps: 500
+  max_checkpoints: 4
+  hf_repo_id: "DanielChinGuy/decomp_gcs"
+  hf_upload: true
